@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pool Alarm — 3D, Wiring & Code</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #101821; color: #e9f0f7; font: 15px/1.5 system-ui, "Segoe UI", sans-serif; }
+    main { max-width: 1120px; margin: 0 auto; padding: 20px; }
+    h1 { margin: 0 0 5px; font-size: 24px; }
+    h2 { margin: 18px 0 8px; font-size: 18px; }
+    p { margin: 5px 0 14px; color: #bcc9d5; }
+    button, select, .file-button {
+      border: 1px solid #405363; border-radius: 7px; background: #1c2b38;
+      color: #edf5fc; padding: 8px 12px; font: inherit;
+    }
+    button, .file-button { cursor: pointer; }
+    button:hover, .file-button:hover { background: #294052; }
+    button.active { border-color: #55c2cf; background: #16444b; }
+    input[type="file"] { display: none; }
+    .tabs, .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 14px 0; }
+    .spacer { flex: 1; }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .stage {
+      position: relative; overflow: hidden; border: 1px solid #334858;
+      border-radius: 10px; background: radial-gradient(ellipse at 50% 38%, #263b4b, #131d27 72%);
+      box-shadow: 0 12px 36px #0005;
+    }
+    canvas { display: block; width: 100%; height: min(66vh, 650px); min-height: 360px; cursor: grab; touch-action: none; }
+    canvas:active { cursor: grabbing; }
+    .status { position: absolute; bottom: 10px; left: 13px; color: #d1dce6; font-size: 13px; pointer-events: none; }
+    .note, .legend { color: #c3d0db; font-size: 13px; }
+    .card {
+      border: 1px solid #334858; border-radius: 10px; background: #17232e;
+      padding: 14px; margin: 12px 0;
+    }
+    .wiring-wrap { overflow-x: auto; border: 1px solid #334858; border-radius: 10px; background: #f4f7fa; padding: 8px; }
+    svg.wiring { display: block; min-width: 760px; width: 100%; height: auto; font: 14px system-ui, "Segoe UI", sans-serif; }
+    .code-toolbar { display: flex; gap: 9px; align-items: center; flex-wrap: wrap; }
+    pre {
+      overflow: auto; padding: 16px; border-radius: 9px; border: 1px solid #334858;
+      background: #0b1219; color: #dceaf5; line-height: 1.55; tab-size: 4;
+    }
+    code { font: 13px/1.55 Consolas, "Cascadia Code", monospace; }
+    .warning { border-left: 4px solid #efb453; padding: 9px 12px; background: #342b1c; color: #f5e7ca; border-radius: 4px; }
+    a { color: #76d5df; }
+    @media (max-width: 620px) { main { padding: 12px; } canvas { min-height: 320px; } }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Pool Alarm — 3D, Wiring & Code</h1>
+    <p>Explore the floating transmitter, see how the indoor receiver is wired, and copy the MakeCode programs.</p>
+
+    <div class="tabs" role="tablist" aria-label="Project views">
+      <button class="tab active" data-panel="model">3D model</button>
+      <button class="tab" data-panel="wiring">Wiring schematic</button>
+      <button class="tab" data-panel="code">MakeCode</button>
+    </div>
+
+    <section id="model" class="panel active">
+      <div class="toolbar">
+        <label class="file-button" for="files">Load model STL files</label>
+        <input id="files" type="file" accept=".stl,model/stl" multiple>
+        <select id="part" aria-label="Choose model view">
+          <option value="cutaway">Cutaway: float + electronics</option>
+          <option value="assembled">Closed float</option>
+          <option value="exploded">Exploded float</option>
+          <option value="base">Base only</option>
+          <option value="lid">Lid only</option>
+          <option value="electronics">Electronics only</option>
+        </select>
+        <span class="spacer"></span>
+        <button data-view="front">Front</button>
+        <button data-view="back">Back</button>
+        <button data-view="left">Left</button>
+        <button data-view="right">Right</button>
+        <button data-view="top">Top</button>
+        <button data-view="bottom">Bottom</button>
+        <button data-view="iso" class="active">3D view</button>
+      </div>
+      <div class="stage">
+        <canvas id="view" aria-label="Interactive 3D model"></canvas>
+        <div id="model-status" class="status">Load PoolAlarmBase.stl, PoolAlarmLid.stl and PoolAlarmTransmitterElectronics.stl.</div>
+      </div>
+      <p class="note">Drag to rotate; scroll to zoom. Electronics are illustrative mockups inside the floating unit; the indoor receiver is shown in the wiring schematic. Files: <a href="PoolAlarmBase.stl" download>base STL</a>, <a href="PoolAlarmLid.stl" download>lid STL</a>, <a href="PoolAlarmTransmitterElectronics.stl" download>electronics preview STL</a>.</p>
+    </section>
+
+    <section id="wiring" class="panel">
+      <div class="card">
+        <strong>Transmitter:</strong> No extra movement sensor is needed—the floating micro:bit uses its built-in accelerometer.
+        <strong>Receiver:</strong> Use a transistor driver for the external buzzer. Do not power a 5 V buzzer from a micro:bit pin.
+      </div>
+      <div class="wiring-wrap">
+        <svg class="wiring" viewBox="0 0 1000 560" role="img" aria-labelledby="wiring-title wiring-desc">
+          <title id="wiring-title">Pool alarm wiring schematic</title>
+          <desc id="wiring-desc">A battery-powered pool transmitter sends radio alerts to an indoor micro:bit receiver. Pin P0 drives a transistor that switches a separately powered buzzer.</desc>
+          <defs>
+            <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto">
+              <path d="M0,0 L0,6 L9,3 z" fill="#607586"/>
+            </marker>
+          </defs>
+          <rect x="18" y="24" width="410" height="510" rx="14" fill="#e7f2f4" stroke="#458b91" stroke-width="2"/>
+          <text x="40" y="58" font-size="20" font-weight="700" fill="#173b40">FLOATING TRANSMITTER</text>
+          <rect x="49" y="91" width="190" height="140" rx="10" fill="#087f79" stroke="#075e5a" stroke-width="2"/>
+          <text x="144" y="124" text-anchor="middle" fill="white" font-weight="700">micro:bit V2</text>
+          <text x="144" y="151" text-anchor="middle" fill="white">accelerometer + radio</text>
+          <g fill="#d5fb9b">
+            <circle cx="112" cy="178" r="4"/><circle cx="128" cy="178" r="4"/><circle cx="144" cy="178" r="4"/><circle cx="160" cy="178" r="4"/><circle cx="176" cy="178" r="4"/>
+            <circle cx="112" cy="194" r="4"/><circle cx="128" cy="194" r="4"/><circle cx="144" cy="194" r="4"/><circle cx="160" cy="194" r="4"/><circle cx="176" cy="194" r="4"/>
+          </g>
+          <rect x="274" y="125" width="117" height="64" rx="8" fill="#384755"/>
+          <text x="332" y="151" text-anchor="middle" fill="white" font-weight="700">2× AAA pack</text>
+          <text x="332" y="172" text-anchor="middle" fill="white">micro:bit battery jack</text>
+          <path d="M274 157 H246" stroke="#bc7135" stroke-width="4"/>
+          <text x="144" y="273" text-anchor="middle" fill="#203b42" font-weight="700">No external sensor wiring</text>
+          <text x="144" y="299" text-anchor="middle" fill="#203b42">Detects float motion; tune threshold in tests.</text>
+          <path d="M448 242 C493 196 510 196 550 242" fill="none" stroke="#607586" stroke-width="3" stroke-dasharray="9 7" marker-end="url(#arrow)"/>
+          <path d="M462 275 C493 247 509 247 536 275" fill="none" stroke="#607586" stroke-width="2" stroke-dasharray="7 6"/>
+          <text x="499" y="314" text-anchor="middle" fill="#273a47" font-weight="700">RADIO</text>
+          <text x="499" y="335" text-anchor="middle" fill="#273a47">group 99</text>
+          <rect x="572" y="24" width="410" height="510" rx="14" fill="#edf0f7" stroke="#65799b" stroke-width="2"/>
+          <text x="594" y="58" font-size="20" font-weight="700" fill="#263957">INDOOR RECEIVER</text>
+          <rect x="596" y="96" width="184" height="138" rx="10" fill="#087f79" stroke="#075e5a" stroke-width="2"/>
+          <text x="688" y="127" text-anchor="middle" fill="white" font-weight="700">micro:bit V2</text>
+          <text x="688" y="153" text-anchor="middle" fill="white">P0 signal output</text>
+          <text x="612" y="185" fill="#ffe08a" font-weight="700">P0</text>
+          <text x="612" y="215" fill="#ffe08a" font-weight="700">GND</text>
+          <circle cx="651" cy="181" r="5" fill="#ffc44d"/>
+          <circle cx="651" cy="211" r="5" fill="#e9edf2"/>
+          <rect x="691" y="170" width="38" height="23" rx="4" fill="#d5b35a" stroke="#715d27"/>
+          <text x="710" y="165" text-anchor="middle" fill="#243342">1 kΩ</text>
+          <path d="M656 181 H691 M729 181 H804" fill="none" stroke="#bb713b" stroke-width="3"/>
+          <circle cx="815" cy="181" r="6" fill="#bb713b"/>
+          <text x="814" y="165" text-anchor="middle" fill="#263957">B</text>
+          <path d="M815 181 L844 159 M815 181 L844 204" fill="none" stroke="#273a47" stroke-width="3"/>
+          <path d="M844 159 V204" stroke="#273a47" stroke-width="4"/>
+          <text x="854" y="161" fill="#263957">C</text><text x="854" y="210" fill="#263957">E</text>
+          <path d="M844 204 V397 H651 V211" fill="none" stroke="#336eb0" stroke-width="3"/>
+          <text x="793" y="418" fill="#336eb0">shared GND</text>
+          <circle cx="885" cy="253" r="33" fill="#d9e2e9" stroke="#455a68" stroke-width="2"/>
+          <path d="M865 245 Q885 252 865 261 M872 239 Q897 252 872 267" fill="none" stroke="#455a68" stroke-width="2"/>
+          <text x="885" y="302" text-anchor="middle" fill="#263957" font-weight="700">5 V active buzzer</text>
+          <path d="M844 159 V125 H885 V219" fill="none" stroke="#c54a4a" stroke-width="3"/>
+          <text x="844" y="112" fill="#a33e3e">+5 V</text>
+          <path d="M844 204 V253 H852" fill="none" stroke="#273a47" stroke-width="3"/>
+          <rect x="900" y="343" width="60" height="58" rx="6" fill="#45596a"/>
+          <text x="930" y="366" text-anchor="middle" fill="white" font-weight="700">5 V</text>
+          <text x="930" y="385" text-anchor="middle" fill="white">supply</text>
+          <path d="M900 356 H885 V125" fill="none" stroke="#c54a4a" stroke-width="3"/>
+          <path d="M900 385 H844" fill="none" stroke="#336eb0" stroke-width="3"/>
+          <circle cx="844" cy="385" r="5" fill="#336eb0"/>
+          <text x="802" y="375" fill="#336eb0">supply −</text>
+          <text x="594" y="466" fill="#263957">NPN: B = base, C = collector, E = emitter</text>
+          <text x="594" y="491" fill="#263957">Emitter → GND; collector → buzzer −</text>
+          <text x="594" y="516" fill="#263957">Join supply − and receiver GND.</text>
+        </svg>
+      </div>
+      <div class="card">
+        <strong>Connections:</strong> receiver P0 → 1 kΩ resistor → NPN base (B); emitter (E) → GND; collector (C) → buzzer −; buzzer + → regulated 5 V +; connect the supply − to micro:bit GND. Confirm the transistor pinout from its datasheet. An optional flyback diode is only for an inductive/magnetic buzzer (cathode to +5 V, anode to collector); do not add it across a piezo buzzer.
+      </div>
+    </section>
+
+    <section id="code" class="panel">
+      <div class="card">
+        <strong>Use:</strong> Open a new project in <a href="https://makecode.microbit.org/" target="_blank" rel="noreferrer">Microsoft MakeCode for micro:bit</a>, switch to JavaScript, then paste the transmitter code into the floating micro:bit project and the receiver code into the indoor micro:bit project. Both must use radio group 99.
+      </div>
+      <div class="code-toolbar">
+        <label for="code-choice">Program</label>
+        <select id="code-choice">
+          <option value="transmitter">Floating transmitter</option>
+          <option value="receiver">Indoor receiver</option>
+        </select>
+        <button id="copy-code">Copy code</button>
+        <a id="download-code" href="PoolAlarmTransmitter.ts" download>Download .ts file</a>
+      </div>
+      <pre><code id="code-text"></code></pre>
+      <div class="warning">This is an educational prototype, not a life-safety device. Acceleration threshold tuning cannot make it reliable for detecting a person in a real pool.</div>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      const transmitterCode = `// BBC micro:bit V2 - floating pool-unit transmitter.
+// Tune these thresholds using controlled test measurements.
+const RADIO_GROUP = 99
+const ALERT_MESSAGE = "POOL_ALERT"
+const TRIGGER_MG = 1150
+const RESET_MG = 1080
+const SAMPLE_DELAY_MS = 100
+
+radio.setGroup(RADIO_GROUP)
+radio.setTransmitPower(7)
+
+let armed = true
+
+basic.forever(function () {
+    const movementMg = input.acceleration(Dimension.Strength)
+
+    if (armed && movementMg > TRIGGER_MG) {
+        armed = false
+        basic.showIcon(IconNames.Surprised)
+        for (let attempt = 0; attempt < 3; attempt++) {
+            radio.sendString(ALERT_MESSAGE)
+            basic.pause(100)
+        }
+    } else if (!armed && movementMg < RESET_MG) {
+        armed = true
+        basic.clearScreen()
+    }
+
+    basic.pause(SAMPLE_DELAY_MS)
+})`;
+
+      const receiverCode = `// BBC micro:bit V2 - indoor receiver.
+// P0 drives an NPN transistor through a 1 kOhm resistor.
+const RADIO_GROUP = 99
+const ALERT_MESSAGE = "POOL_ALERT"
+const BUZZER_PIN = DigitalPin.P0
+
+radio.setGroup(RADIO_GROUP)
+pins.digitalWritePin(BUZZER_PIN, 0)
+
+let alarmActive = false
+
+radio.onReceivedString(function (receivedString: string) {
+    if (receivedString == ALERT_MESSAGE) {
+        alarmActive = true
+        basic.showIcon(IconNames.Skull)
+    }
+})
+
+input.onButtonPressed(Button.A, function () {
+    alarmActive = false
+    pins.digitalWritePin(BUZZER_PIN, 0)
+    basic.clearScreen()
+})
+
+basic.forever(function () {
+    if (alarmActive) {
+        pins.digitalWritePin(BUZZER_PIN, 1)
+        basic.pause(500)
+        pins.digitalWritePin(BUZZER_PIN, 0)
+        basic.pause(250)
+    } else {
+        pins.digitalWritePin(BUZZER_PIN, 0)
+        basic.pause(50)
+    }
+})`;
+
+      const canvas = document.getElementById("view");
+      const context = canvas.getContext("2d");
+      const fileInput = document.getElementById("files");
+      const partSelect = document.getElementById("part");
+      const modelStatus = document.getElementById("model-status");
+      const models = { base: null, lid: null, electronics: null };
+      const rotation = { yaw: 0.68, pitch: 0.52 };
+      let zoom = 1, dragging = false, previous = null;
+      const colors = { base: [92, 184, 196], lid: [229, 171, 92], electronics: [90, 178, 113] };
+      const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
+
+      function parseSTL(buffer) {
+        const bytes = new Uint8Array(buffer);
+        if (buffer.byteLength >= 84) {
+          const view = new DataView(buffer);
+          const count = view.getUint32(80, true);
+          if (count > 0 && buffer.byteLength === 84 + count * 50) {
+            const triangles = [];
+            let offset = 84;
+            for (let i = 0; i < count; i++, offset += 50) {
+              const points = [];
+              for (let j = 0; j < 3; j++) {
+                const start = offset + 12 + j * 12;
+                points.push([view.getFloat32(start, true), view.getFloat32(start + 4, true), view.getFloat32(start + 8, true)]);
+              }
+              triangles.push(points);
+            }
+            return triangles;
+          }
+        }
+        const text = new TextDecoder().decode(bytes);
+        const matches = [...text.matchAll(/vertex\s+([-+.\deE]+)\s+([-+.\deE]+)\s+([-+.\deE]+)/g)];
+        if (!matches.length) throw new Error("Could not read this STL file.");
+        const vertices = matches.map(match => [Number(match[1]), Number(match[2]), Number(match[3])]);
+        const triangles = [];
+        for (let i = 0; i + 2 < vertices.length; i += 3) triangles.push([vertices[i], vertices[i + 1], vertices[i + 2]]);
+        return triangles;
+      }
+
+      async function loadFiles(files) {
+        for (const file of files) {
+          const name = file.name.toLowerCase();
+          const key = name.includes("electronics") ? "electronics"
+            : name.includes("lid") ? "lid"
+              : name.includes("base") ? "base" : null;
+          if (!key) continue;
+          try {
+            models[key] = parseSTL(await file.arrayBuffer());
+          } catch (error) {
+            modelStatus.textContent = `${file.name}: ${error.message}`;
+            return;
+          }
+        }
+        const loaded = Object.keys(models).filter(key => models[key]);
+        modelStatus.textContent = loaded.length === 3
+          ? "All three models loaded. Drag to rotate; scroll to zoom."
+          : `Loaded: ${loaded.join(", ") || "none"}. Select the three PoolAlarm STL files.`;
+        draw();
+      }
+
+      async function loadDefaultModels() {
+        if (location.protocol === "file:") return;
+        const assets = [
+          ["base", "PoolAlarmBase.stl"],
+          ["lid", "PoolAlarmLid.stl"],
+          ["electronics", "PoolAlarmTransmitterElectronics.stl"]
+        ];
+        try {
+          await Promise.all(assets.map(async ([key, name]) => {
+            const response = await fetch(name);
+            if (!response.ok) throw new Error(`${name}: HTTP ${response.status}`);
+            models[key] = parseSTL(await response.arrayBuffer());
+          }));
+          modelStatus.textContent = "All three models loaded. Drag to rotate; scroll to zoom.";
+          draw();
+        } catch (error) {
+          modelStatus.textContent = `Could not load model files automatically (${error.message}). Use “Load model STL files” to select them.`;
+        }
+      }
+
+      function rotatePoint(point, key, viewName) {
+        let [x, y, z] = point;
+        if (key === "lid") {
+          z = 72 - z;
+          if (viewName === "exploded") z += 24;
+        }
+        const cy = Math.cos(rotation.yaw), sy = Math.sin(rotation.yaw);
+        const cp = Math.cos(rotation.pitch), sp = Math.sin(rotation.pitch);
+        const yawX = x * cy - y * sy, yawY = x * sy + y * cy;
+        return [yawX, yawY * cp - z * sp, yawY * sp + z * cp];
+      }
+
+      function draw() {
+        if (!context) return;
+        const width = canvas.clientWidth, height = canvas.clientHeight;
+        context.clearRect(0, 0, width, height);
+        const viewName = partSelect.value;
+        const keySets = {
+          cutaway: ["base", "electronics"],
+          assembled: ["base", "lid", "electronics"],
+          exploded: ["base", "lid", "electronics"],
+          base: ["base"], lid: ["lid"], electronics: ["electronics"]
+        };
+        const triangles = [];
+        for (const key of keySets[viewName]) {
+          if (!models[key]) continue;
+          for (const triangle of models[key]) {
+            const points = triangle.map(point => rotatePoint(point, key, viewName));
+            triangles.push({ key, points, depth: points.reduce((sum, p) => sum + p[2], 0) / 3 });
+          }
+        }
+        if (!triangles.length) return;
+        triangles.sort((a, b) => a.depth - b.depth);
+        const bounds = triangles.reduce((result, item) => {
+          for (const point of item.points) {
+            result.minX = Math.min(result.minX, point[0]);
+            result.maxX = Math.max(result.maxX, point[0]);
+            result.minY = Math.min(result.minY, point[1]);
+            result.maxY = Math.max(result.maxY, point[1]);
+          }
+          return result;
+        }, { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity });
+        const { minX, maxX, minY, maxY } = bounds;
+        const size = Math.max(maxX - minX, maxY - minY);
+        const scale = Math.min(width, height) * 0.77 / size * zoom;
+        const centerX = (minX + maxX) / 2, centerY = (minY + maxY) / 2, focal = 900;
+        const project = p => {
+          const perspective = focal / (focal + p[2]);
+          return [width / 2 + (p[0] - centerX) * scale * perspective,
+            height / 2 - (p[1] - centerY) * scale * perspective];
+        };
+        for (const item of triangles) {
+          const p = item.points;
+          const u = [p[1][0]-p[0][0], p[1][1]-p[0][1], p[1][2]-p[0][2]];
+          const v = [p[2][0]-p[0][0], p[2][1]-p[0][1], p[2][2]-p[0][2]];
+          const n = [u[1]*v[2]-u[2]*v[1], u[2]*v[0]-u[0]*v[2], u[0]*v[1]-u[1]*v[0]];
+          const light = clamp(0.48 + 0.52 * Math.abs((n[0]*-0.35+n[1]*0.65+n[2]*0.68)/(Math.hypot(...n)||1)), 0.32, 1);
+          const [r,g,b] = colors[item.key], points = p.map(project);
+          context.beginPath(); context.moveTo(...points[0]); context.lineTo(...points[1]); context.lineTo(...points[2]); context.closePath();
+          context.fillStyle = `rgb(${Math.round(r*light)},${Math.round(g*light)},${Math.round(b*light)})`;
+          context.fill(); context.strokeStyle = "rgba(7,17,24,0.12)"; context.lineWidth = 0.6; context.stroke();
+        }
+      }
+
+      function setView(name) {
+        const views = {
+          front: [0,0], back: [Math.PI,0], left: [-Math.PI/2,0], right: [Math.PI/2,0],
+          top: [0,Math.PI/2-0.001], bottom: [0,-Math.PI/2+0.001], iso: [0.68,0.52]
+        };
+        [rotation.yaw, rotation.pitch] = views[name];
+        document.querySelectorAll("[data-view]").forEach(button => button.classList.toggle("active", button.dataset.view === name));
+        draw();
+      }
+
+      function resize() {
+        const ratio = window.devicePixelRatio || 1, rect = canvas.getBoundingClientRect();
+        canvas.width = Math.round(rect.width * ratio); canvas.height = Math.round(rect.height * ratio);
+        context.setTransform(ratio,0,0,ratio,0,0); draw();
+      }
+
+      function showCode() {
+        const receiver = document.getElementById("code-choice").value === "receiver";
+        document.getElementById("code-text").textContent = receiver ? receiverCode : transmitterCode;
+        const link = document.getElementById("download-code");
+        link.href = receiver ? "PoolAlarmReceiver.ts" : "PoolAlarmTransmitter.ts";
+        link.download = receiver ? "PoolAlarmReceiver.ts" : "PoolAlarmTransmitter.ts";
+      }
+
+      document.querySelectorAll(".tab").forEach(button => button.addEventListener("click", () => {
+        document.querySelectorAll(".tab").forEach(tab => tab.classList.toggle("active", tab === button));
+        document.querySelectorAll(".panel").forEach(panel => panel.classList.toggle("active", panel.id === button.dataset.panel));
+        if (button.dataset.panel === "model") resize();
+      }));
+      fileInput.addEventListener("change", event => loadFiles([...event.target.files]));
+      partSelect.addEventListener("change", draw);
+      document.querySelectorAll("[data-view]").forEach(button => button.addEventListener("click", () => setView(button.dataset.view)));
+      canvas.addEventListener("pointerdown", event => { dragging = true; previous = [event.clientX,event.clientY]; canvas.setPointerCapture(event.pointerId); });
+      canvas.addEventListener("pointermove", event => {
+        if (!dragging) return;
+        rotation.yaw += (event.clientX-previous[0])*0.008;
+        rotation.pitch = clamp(rotation.pitch+(event.clientY-previous[1])*0.008,-Math.PI/2+0.02,Math.PI/2-0.02);
+        previous = [event.clientX,event.clientY]; draw();
+      });
+      canvas.addEventListener("pointerup", () => dragging = false);
+      canvas.addEventListener("pointercancel", () => dragging = false);
+      canvas.addEventListener("wheel", event => { event.preventDefault(); zoom=clamp(zoom*(event.deltaY<0?1.1:0.91),0.55,3); draw(); }, {passive:false});
+      document.getElementById("code-choice").addEventListener("change", showCode);
+      document.getElementById("copy-code").addEventListener("click", async () => {
+        const text = document.getElementById("code-text").textContent;
+        try {
+          await navigator.clipboard.writeText(text);
+          document.getElementById("copy-code").textContent = "Copied";
+          setTimeout(() => document.getElementById("copy-code").textContent = "Copy code", 1500);
+        } catch {
+          modelStatus.textContent = "Clipboard access unavailable. Select the code and copy it manually.";
+        }
+      });
+      window.addEventListener("resize", resize);
+      showCode();
+      resize();
+      loadDefaultModels();
+    })();
+  </script>
+</body>
+</html>
